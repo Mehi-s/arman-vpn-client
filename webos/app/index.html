@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Arman VPN</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div id="brand">
+      <img id="brandLogo" src="icon.png" alt="">
+      <div>
+        <div id="brandTitle">Arman VPN</div>
+        <div id="brandSub">LG webOS TV</div>
+      </div>
+    </div>
+    <nav id="tabs">
+      <button type="button" class="f tab" data-tab="home">Home</button>
+      <button type="button" class="f tab" data-tab="accounts">Accounts</button>
+      <button type="button" class="f tab" data-tab="locations">Locations</button>
+      <button type="button" class="f tab" data-tab="logs">Logs</button>
+      <button type="button" class="f tab" data-tab="settings">Settings</button>
+    </nav>
+    <div id="statusChip" class="st-off"><span class="chipDot"></span><span id="chipText">Starting…</span></div>
+  </header>
+  <main id="screen"></main>
+</div>
+<div id="overlay" class="hidden"><div id="dialogRoot"></div></div>
+<div id="toast"></div>
+<script src="webOSTV.js" charset="utf-8"></script>
+<script src="app.js" charset="utf-8"></script>
+</body>
+</html>

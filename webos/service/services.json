@@ -1,0 +1,44 @@
+{
+  "id": "com.mehis.armanvpn.service",
+  "description": "Arman VPN core controller: runs the Arman VPN core on the TV, bridges the app to its API and manages the TV system proxy",
+  "services": [
+    {
+      "name": "com.mehis.armanvpn.service",
+      "description": "Arman VPN core controller",
+      "commands": [
+        {
+          "name": "getState",
+          "description": "Returns the combined VPN, core and TV system proxy state"
+        },
+        {
+          "name": "connect",
+          "description": "Starts the core, turns the VPN on and points the TV proxy at it"
+        },
+        {
+          "name": "disconnect",
+          "description": "Turns the VPN off and gives the TV its own proxy back"
+        },
+        {
+          "name": "repairProxy",
+          "description": "Stops the VPN and resets the TV proxy so the internet works again"
+        },
+        {
+          "name": "ensureCore",
+          "description": "Starts the core and waits for its local API"
+        },
+        {
+          "name": "api",
+          "description": "Whitelisted bridge to the core dashboard API (accounts, sign-in, locations, settings, logs, test)"
+        },
+        {
+          "name": "launchLog",
+          "description": "Last lines of the core launch log"
+        },
+        {
+          "name": "setAutoConnect",
+          "description": "Stores the auto-connect preference"
+        }
+      ]
+    }
+  ]
+}

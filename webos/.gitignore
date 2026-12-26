@@ -1,0 +1,10 @@
+# Dependencies restored by npm install (the service's only dependency is the
+# webos-service module from git).
+node_modules/
+
+# Core binaries cross-compiled by the webOS workflow (or scripts/build.sh).
+service/bin/
+
+# ares-package output.
+dist/
+*.ipk

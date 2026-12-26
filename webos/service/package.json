@@ -1,0 +1,10 @@
+{
+  "name": "com.mehis.armanvpn.service",
+  "version": "1.0.24",
+  "description": "Arman VPN core controller for LG webOS TV",
+  "main": "service.js",
+  "private": true,
+  "dependencies": {
+    "webos-service": "git+https://github.com/webosose/nodejs-module-webos-service.git#bad46b2c28ecb53bfd8da37349b61c478473a65d"
+  }
+}

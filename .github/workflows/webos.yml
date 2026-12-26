@@ -1,0 +1,160 @@
+# Builds the LG webOS TV version of Arman VPN (webos/): cross-compiles the
+# core for armv7 and arm64 TVs, installs the service's webos-service module,
+# packages the app and the service into one .ipk with ares-package, and
+# uploads it as a workflow artifact.
+#
+# A push to the "webos" branch or "Run workflow" only builds and uploads the
+# artifact. A tag "webos-v<version>" (which must match webos/service/VERSION
+# and webos/app/appinfo.json) also publishes a GitHub release with the .ipk.
+# No path filter on purpose: GitHub skips path filters for tag pushes, and a
+# tag has to build even when its commits were already built on the branch.
+name: webOS Build
+
+on:
+  push:
+    branches: [webos]
+    tags: ['webos-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webos-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  webos:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        run: |
+          v="$(tr -d ' \r\n' < webos/service/VERSION)"
+          app_v="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' webos/app/appinfo.json | head -n 1)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ -z "$v" ]; then
+            echo "::error::webos/service/VERSION is empty"
+            exit 1
+          fi
+          if [ "$v" != "$app_v" ]; then
+            echo "::error::webos/service/VERSION ($v) does not match webos/app/appinfo.json ($app_v)"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/webos-v* && "$GITHUB_REF_NAME" != "webos-v$v" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match webos-v$v"
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+
+      # The same flags scripts/build-linux-core.sh uses for the Linux core:
+      # pure Go (CGO off), trimmed, stripped, versioned.
+      - name: Build core for the TV
+        working-directory: core
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p ../webos/service/bin
+          ldflags="-s -w -X github.com/armanlife/arman-vpn-client/core/internal/version.Current=${VERSION}"
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 \
+            go build -trimpath -ldflags "$ldflags" \
+            -o ../webos/service/bin/arman-vpn-core-linux-armv7 ./cmd/arman-vpn-core
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+            go build -trimpath -ldflags "$ldflags" \
+            -o ../webos/service/bin/arman-vpn-core-linux-arm64 ./cmd/arman-vpn-core
+          ls -l ../webos/service/bin
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install service dependencies
+        working-directory: webos/service
+        run: |
+          npm install --omit=dev --no-audit --no-fund
+          test -f node_modules/webos-service/lib/service.js
+
+      - name: Install webOS CLI
+        run: npm install -g @webos-tools/cli@3.2.6
+
+      - name: Package .ipk
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ares-package webos/app webos/service -o dist
+          ls -l dist
+          ipk="dist/com.mehis.armanvpn_${VERSION}_all.ipk"
+          test -f "$ipk"
+          echo "ipk=$ipk" >> "$GITHUB_ENV"
+
+      - name: Check package contents
+        run: |
+          set -euo pipefail
+          listing="$(ar p "$ipk" data.tar.gz | tar -tzf -)"
+          echo "$listing"
+          for want in \
+            usr/palm/applications/com.mehis.armanvpn/appinfo.json \
+            usr/palm/applications/com.mehis.armanvpn/index.html \
+            usr/palm/applications/com.mehis.armanvpn/app.js \
+            usr/palm/applications/com.mehis.armanvpn/webOSTV.js \
+            usr/palm/services/com.mehis.armanvpn.service/service.js \
+            usr/palm/services/com.mehis.armanvpn.service/services.json \
+            usr/palm/services/com.mehis.armanvpn.service/arman-run.sh \
+            usr/palm/services/com.mehis.armanvpn.service/node_modules/webos-service/lib/service.js \
+            usr/palm/services/com.mehis.armanvpn.service/bin/arman-vpn-core-linux-armv7 \
+            usr/palm/services/com.mehis.armanvpn.service/bin/arman-vpn-core-linux-arm64
+          do
+            echo "$listing" | grep -qx "$want" || { echo "::error::missing from the package: $want"; exit 1; }
+          done
+          echo "Package contains the app, the service, webos-service and both core binaries."
+
+      - name: SHA256
+        run: sha256sum "$ipk" | tee "$ipk.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arman-vpn-webos-${{ steps.version.outputs.version }}
+          path: |
+            dist/*.ipk
+            dist/*.ipk.sha256
+          if-no-files-found: error
+
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/webos-v')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cat > notes.md <<EOF
+          Arman VPN ${VERSION} for LG webOS TV, built from the \`webos\` branch.
+
+          **Install:** \`com.mehis.armanvpn_${VERSION}_all.ipk\` is the app together with its service. The service carries the Arman VPN core for ARM TVs (32-bit armv7 and 64-bit arm64); \`arman-run.sh\` picks the matching one at first start.
+
+          - Developer Mode TV: \`ares-install --device <your-tv> com.mehis.armanvpn_${VERSION}_all.ipk\` (or a GUI installer such as webOS Dev Manager).
+          - Rooted TV: install with Homebrew Channel or your usual \`.ipk\` installer.
+
+          The app UI is English. The VPN works by pointing the TV system HTTP proxy at the core on 127.0.0.1:10810; apps that ignore the TV proxy keep using the direct connection. If the TV loses internet after a crash or network change, Settings -> Repair internet resets the proxy.
+
+          Built and packaged automatically; the packages passed the service's unit tests, but have not yet been run on a physical TV.
+          EOF
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/webos-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ipk" "$ipk.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Arman VPN $VERSION for LG webOS TV" \
+            --notes-file notes.md

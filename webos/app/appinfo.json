@@ -1,0 +1,18 @@
+{
+  "id": "com.mehis.armanvpn",
+  "version": "1.0.24",
+  "vendor": "Mehi-s",
+  "type": "web",
+  "main": "index.html",
+  "title": "Arman VPN",
+  "appDescription": "Arman VPN client for LG webOS TV",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#0d0e16",
+  "bgColor": "#0d0e16",
+  "splashBackground": "splash.png",
+  "transparent": false,
+  "handlesRelaunch": true,
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}
